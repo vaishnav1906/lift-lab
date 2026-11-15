@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lift Lab</title>
+<meta name="description" content="An A/B test analyzer for marketers. Know which version actually won, how sure you can be, and when to stop.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='32' height='64' rx='10' fill='%233987e5'/><rect x='32' width='32' height='64' rx='10' fill='%23f0703a'/><text x='9' y='42' font-family='Arial' font-weight='900' font-size='26' fill='white'>A</text><text x='40' y='42' font-family='Arial' font-weight='900' font-size='26' fill='white'>B</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #070a1f; --night-2: #0d1130; --panel: #12163a; --line: rgba(255,255,255,.12);
+    --a: #3987e5; --a-deep: #0f2a55; --b: #f0703a; --b-deep: #4a1d0c; --violet: #8f80ff; --good: #3fd13f;
+    --ink: #f2f0ff; --ink-2: #c4c3e0; --muted: #8b8ab0;
+    --display: "Bricolage Grotesque", "Arial Black", sans-serif;
+    --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { background: var(--night); color: var(--ink); font-family: var(--body); line-height: 1.55; overflow-x: hidden;
+         -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  img { display: block; max-width: 100%; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  body::after { content: ""; position: fixed; inset: 0; z-index: 100; pointer-events: none; opacity: .05;
+    background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+  /* nav */
+  .nav { position: fixed; inset: 0 0 auto 0; z-index: 60; display: flex; align-items: center; justify-content: space-between;
+         padding: 16px clamp(16px, 4vw, 40px); transition: background .35s, backdrop-filter .35s; }
+  .nav.solid { background: rgba(7,10,31,.65); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  .logo { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 20px; letter-spacing: -.01em; }
+  .logo .m { display: grid; grid-template-columns: 1fr 1fr; width: 30px; height: 30px; border-radius: 9px; overflow: hidden; }
+  .logo .m span { display: grid; place-items: center; font-size: 12px; color: #fff; font-family: var(--body); font-weight: 800; }
+  .nav .links { display: flex; gap: 22px; align-items: center; color: var(--ink-2); font-size: .92rem; }
+  .nav .links a:not(.btn):hover { color: var(--ink); }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px; font-weight: 700; font-size: .92rem;
+         background: var(--ink); color: var(--night); transition: transform .2s, box-shadow .2s; }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(143,128,255,.35); }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover { background: rgba(255,255,255,.06); box-shadow: none; }
+  @media (max-width: 640px) { .nav .links a:not(.btn) { display: none; } }
+
+  /* ============ 1. THE SPLIT ============ */
+  .split { height: 320vh; position: relative; }
+  .split .stage { position: sticky; top: 0; height: 100vh; overflow: hidden; touch-action: pan-y; }
+  .side { position: absolute; inset: 0; display: grid; place-items: center; }
+  .side.a { background: radial-gradient(90% 90% at 25% 60%, #16407a 0%, var(--a-deep) 45%, #050817 100%); }
+  .side.b { background: radial-gradient(90% 90% at 75% 60%, #7a3313 0%, var(--b-deep) 45%, #12060a 100%);
+            clip-path: inset(0 0 0 var(--cut, 50%)); will-change: clip-path; }
+  .ghostletter { position: absolute; font-family: var(--display); font-weight: 800; font-size: min(78vh, 58vw); line-height: .8;
+                 color: rgba(255,255,255,.035); -webkit-text-stroke: 2px rgba(255,255,255,.08); user-select: none; }
+  .side.a .ghostletter { left: 6vw; bottom: -6vh; } .side.b .ghostletter { right: 6vw; bottom: -6vh; }
+  .col { position: absolute; top: 0; bottom: 0; margin: auto 0; height: max-content; width: min(340px, 34vw);
+         display: flex; flex-direction: column; gap: 26px; align-items: stretch; }
+  .side.a .col { left: 12vw; } .side.b .col { right: calc(12vw + var(--k, 0) * (38vw - min(170px, 17vw))); }
+  .mock { border-radius: 22px; padding: 22px; background: rgba(18,22,56,.82); border: 1px solid rgba(255,255,255,.14);
+          box-shadow: 0 40px 80px rgba(0,0,0,.45); }
+  .mock .img { height: 150px; border-radius: 14px; margin-bottom: 16px; position: relative; overflow: hidden;
+               background: linear-gradient(140deg, rgba(255,255,255,.18), rgba(255,255,255,.04)); }
+  .mock .img::after { content: "👟"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 64px; filter: saturate(.9); }
+  .mock h4 { font-size: 1.05rem; font-weight: 700; margin-bottom: 2px; }
+  .mock .price { color: var(--ink-2); margin-bottom: 14px; }
+  .mock .buy { display: block; text-align: center; border-radius: 12px; padding: 12px; font-weight: 700; }
+  .side.a .buy { background: rgba(255,255,255,.16); color: #dfe8f7; }
+  .side.b .buy { background: var(--b); color: #fff; box-shadow: 0 10px 30px rgba(240,112,58,.45); }
+  .rate { text-align: center; }
+  .rate .lbl { font-size: .75rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
+  .rate .v { font-family: var(--mono); font-weight: 700; font-size: clamp(34px, 5vw, 64px); line-height: 1.05; }
+  .side.a .rate .v { color: #9cc6ff; } .side.b .rate .v { color: #ffc2a6; }
+  .divider { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; transform: translateX(-1px); z-index: 5;
+             background: linear-gradient(180deg, transparent, #fff 20%, #fff 80%, transparent); box-shadow: 0 0 24px rgba(255,255,255,.6); }
+  .handle { position: absolute; top: 50%; left: 50%; width: 56px; height: 56px; transform: translate(-50%, -50%); border-radius: 50%;
+            background: #fff; color: var(--night); display: grid; place-items: center; font-weight: 800; font-size: 18px; cursor: ew-resize;
+            box-shadow: 0 0 0 8px rgba(255,255,255,.15), 0 10px 40px rgba(0,0,0,.4); }
+  .handle:focus-visible { outline: 3px solid var(--violet); outline-offset: 4px; }
+  .drag-hint { position: absolute; top: calc(50% + 46px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: .78rem;
+               color: rgba(255,255,255,.75); letter-spacing: .08em; text-transform: uppercase; transition: opacity .3s; }
+  .verdict-stamp { position: absolute; left: 50%; top: max(86px, 10vh); transform: translateX(-50%) scale(var(--ss, .8)); opacity: var(--so, 0);
+                   z-index: 6; padding: 10px 20px; border-radius: 999px; background: rgba(63,209,63,.14); border: 1px solid rgba(63,209,63,.5);
+                   color: #b9f5b9; font-weight: 700; letter-spacing: .06em; white-space: nowrap; }
+  .scrim { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: var(--to, 0);
+           background: radial-gradient(70% 60% at 50% 62%, rgba(7,10,31,.92), rgba(7,10,31,.55) 55%, rgba(7,10,31,.2)); }
+  .title { position: absolute; inset: auto 0 clamp(40px, 12vh, 120px) 0; z-index: 8; text-align: center; padding: 0 16px;
+           opacity: var(--to, 0); transform: translateY(calc((1 - var(--to, 0)) * 30px)); pointer-events: none; }
+  .title.live { pointer-events: auto; }
+  .title h1 { font-family: var(--display); font-weight: 800; font-size: clamp(60px, 11vw, 168px); line-height: .9; letter-spacing: -.035em; }
+  .title h1 .l { color: var(--a); } .title h1 .r { color: var(--b); }
+  .title p { margin: 14px auto 0; max-width: 560px; color: var(--ink-2); font-size: clamp(15px, 1.6vw, 19px); }
+  .title .row { margin-top: 22px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .scroll-cue { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 9; font-size: .75rem; color: var(--ink-2);
+                letter-spacing: .2em; text-transform: uppercase; transition: opacity .3s; }
+  @media (max-width: 760px) {
+    .col { width: 42vw; gap: 16px; } .side.a .col { left: 5vw; } .side.b .col { right: 5vw; }
+    .mock { padding: 14px; } .mock .img { height: 90px; } .mock .img::after { font-size: 40px; }
+    .rate .lbl { font-size: .62rem; letter-spacing: .12em; }
+  }
+
+  /* ============ 2. THE RANGE ============ */
+  .range { height: 260vh; position: relative; }
+  .range .stage { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; overflow: hidden;
+                  background: radial-gradient(80% 70% at 50% 40%, #1a1650 0%, var(--night) 70%); }
+  .range .wrap { width: min(1080px, 92vw); text-align: center; }
+  .kicker { font-size: .78rem; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--violet); }
+  .range h2, .peek h2 { font-family: var(--display); font-weight: 800; font-size: clamp(40px, 7vw, 104px); line-height: .95; letter-spacing: -.03em;
+                        margin: 10px 0 8px; }
+  .captions { position: relative; height: 3.4em; max-width: 640px; margin: 0 auto; color: var(--ink-2); font-size: clamp(15px, 1.5vw, 18px); }
+  .captions span { position: absolute; inset: 0; opacity: 0; transform: translateY(10px); transition: opacity .45s, transform .45s; }
+  .captions span.on { opacity: 1; transform: none; }
+  .captions b { color: var(--ink); }
+  svg.numberline { width: 100%; height: auto; margin-top: 34px; overflow: visible; }
+  .nl-label { font-family: var(--mono); font-size: 15px; fill: var(--muted); }
+  .nl-name { font-family: var(--body); font-weight: 700; font-size: 15px; }
+
+  /* ============ 3. DON'T PEEK ============ */
+  .peek { height: 260vh; position: relative; }
+  .peek .stage { position: sticky; top: 0; height: 100vh; display: grid; place-items: center; overflow: hidden;
+                 background: linear-gradient(180deg, var(--night) 0%, #150a26 100%); }
+  .peek .grid { width: min(1180px, 92vw); display: grid; grid-template-columns: 1fr 1.25fr; gap: clamp(20px, 4vw, 60px); align-items: center; }
+  .peek .copy p { color: var(--ink-2); font-size: clamp(15px, 1.4vw, 18px); max-width: 460px; }
+  .big-stat { display: flex; align-items: baseline; gap: 14px; margin: 18px 0 8px; font-family: var(--mono); font-weight: 700; }
+  .big-stat .from { font-size: clamp(30px, 4vw, 52px); color: var(--ink-2); }
+  .big-stat .arrow { color: var(--muted); font-size: 28px; }
+  .big-stat .to { font-size: clamp(44px, 6vw, 84px); color: var(--b); }
+  .peek .note { font-size: .82rem; color: var(--muted); }
+  .chart-card { border-radius: 24px; border: 1px solid var(--line); background: rgba(255,255,255,.03); padding: 22px 22px 14px; }
+  svg.pchart { width: 100%; height: auto; overflow: visible; }
+  @media (max-width: 860px) { .peek .grid { grid-template-columns: 1fr; } .peek .copy { text-align: center; } .peek .copy p { margin: 0 auto; }
+                              .big-stat { justify-content: center; } }
+
+  /* ============ 4. BENTO ============ */
+  section.block { padding: clamp(80px, 12vh, 140px) 0 0; }
+  .wrap-w { width: min(1180px, 92vw); margin: 0 auto; }
+  .head { margin-bottom: 26px; }
+  .head h3 { font-family: var(--display); font-weight: 800; font-size: clamp(36px, 5vw, 64px); line-height: 1; letter-spacing: -.03em; margin-top: 8px; }
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); grid-auto-rows: 260px; gap: 16px; }
+  .tile { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid var(--line); background: var(--panel); }
+  .tile .shot { position: absolute; inset: 0; overflow: hidden; }
+  .tile .shot img { width: 100%; height: 100%; object-fit: cover; object-position: var(--o, 50% 50%); transform-origin: var(--o, 50% 50%);
+                    transform: scale(var(--z, 1)); transition: transform 1.1s cubic-bezier(.2,.7,.2,1); }
+  .tile:hover .shot img { transform: scale(calc(var(--z, 1) * 1.05)); }
+  .tile::after { content: ""; position: absolute; inset: 0;
+                 background: linear-gradient(180deg, rgba(7,10,31,0) 18%, rgba(7,10,31,.82) 52%, rgba(7,10,31,.97) 78%); }
+  .tile .txt { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; padding: 22px; }
+  .tile .txt .kicker { font-size: .7rem; }
+  .tile h4 { font-family: var(--display); font-weight: 800; font-size: clamp(22px, 2.4vw, 32px); line-height: 1.05; margin: 4px 0 4px; letter-spacing: -.02em; }
+  .tile p { color: var(--ink-2); font-size: .92rem; max-width: 520px; }
+  .t-a { grid-column: span 4; grid-row: span 2; } .t-b { grid-column: span 2; grid-row: span 2; }
+  .t-c { grid-column: span 3; } .t-d { grid-column: span 3; }
+  @media (max-width: 860px) { .bento { grid-template-columns: 1fr; grid-auto-rows: 280px; } .t-a, .t-b, .t-c, .t-d { grid-column: auto; grid-row: auto; } }
+
+  /* ============ 5. CALIBRATED ============ */
+  .cal { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: 24px; overflow: hidden; }
+  .cal > div { padding: clamp(22px, 3vw, 36px); border-right: 1px solid var(--line); background: linear-gradient(180deg, rgba(255,255,255,.035), transparent); }
+  .cal > div:last-child { border-right: 0; }
+  .cal .n { font-family: var(--mono); font-weight: 700; font-size: clamp(38px, 4.6vw, 64px); line-height: 1; }
+  .cal .t { color: var(--muted); font-size: .85rem; margin-top: 6px; }
+  .cal .l { margin-top: 12px; font-weight: 600; } .cal .s { color: var(--ink-2); font-size: .9rem; }
+  .bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.08); margin-top: 14px; position: relative; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 99px; background: linear-gradient(90deg, var(--a), var(--violet));
+           transition: width 1.4s cubic-bezier(.2,.7,.2,1); }
+  .bar b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  @media (max-width: 860px) { .cal { grid-template-columns: 1fr 1fr; } .cal > div:nth-child(2) { border-right: 0; }
+                              .cal > div:nth-child(-n+2) { border-bottom: 1px solid var(--line); } }
+
+  /* ============ 6. STEPS + CTA ============ */
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .step { border: 1px solid var(--line); border-radius: 22px; padding: 26px; position: relative; overflow: hidden; }
+  .step .k { font-family: var(--mono); font-size: .8rem; color: var(--violet); }
+  .step h5 { font-size: 1.15rem; margin: 10px 0 6px; } .step p { color: var(--ink-2); font-size: .94rem; }
+  .step .glyph { position: absolute; right: -10px; bottom: -30px; font-family: var(--display); font-weight: 800; font-size: 140px;
+                 color: transparent; -webkit-text-stroke: 1.5px rgba(255,255,255,.07); line-height: 1; }
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+  .cta { margin-top: clamp(80px, 12vh, 140px); border-radius: 30px; overflow: hidden; position: relative; padding: clamp(36px, 6vw, 80px);
+         text-align: center; background: linear-gradient(90deg, #0f2a55 0%, #141a4a 48%, #3b1a2a 52%, #4a1d0c 100%); border: 1px solid var(--line); }
+  .cta::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: rgba(255,255,255,.35); }
+  .cta h3 { position: relative; font-family: var(--display); font-weight: 800; font-size: clamp(40px, 7vw, 96px); line-height: .95; letter-spacing: -.035em; }
+  .cta p { position: relative; color: var(--ink-2); margin: 14px auto 24px; max-width: 520px; }
+  .cta .row { position: relative; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  footer { margin-top: 60px; padding: 28px 0 44px; border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+  footer .wrap-w { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+  .reveal { opacity: 0; transform: translateY(36px); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .split, .range, .peek { height: auto; } .split .stage, .range .stage, .peek .stage { position: relative; min-height: 100vh; }
+    .side.b { --cut: 50% !important; } .scrim, .title { --to: 1 !important; } .title { pointer-events: auto; }
+    .captions span { position: static; opacity: 1; transform: none; display: block; margin-bottom: 6px; } .captions { height: auto; }
+    .reveal { opacity: 1; transform: none; transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <a class="logo" href="#top"><span class="m"><span style="background:var(--a)">A</span><span style="background:var(--b)">B</span></span>Lift Lab</a>
+  <div class="links">
+    <a href="#range">How it decides</a>
+    <a href="#peek">Peeking</a>
+    <a class="btn" href="app/">Open the app</a>
+  </div>
+</nav>
+
+<!-- 1. THE SPLIT: drag or scroll the divider; B takes the screen, then the title lands -->
+<header class="split" id="top">
+  <div class="stage" id="splitStage">
+    <div class="side a" aria-hidden="true">
+      <div class="ghostletter">A</div>
+      <div class="col"><div class="rate"><div class="lbl">Version A converts</div><div class="v" data-count="3.99">3.99%</div></div>
+      <div class="mock"><div class="img"></div><h4>Trail Runner 2</h4><div class="price">$89</div><span class="buy">Buy now</span></div></div>
+    </div>
+    <div class="side b" id="sideB" aria-hidden="true">
+      <div class="ghostletter">B</div>
+      <div class="col"><div class="rate"><div class="lbl">Version B converts</div><div class="v" data-count="4.71">4.71%</div></div>
+      <div class="mock"><div class="img"></div><h4>Trail Runner 2</h4><div class="price">$89</div><span class="buy">Get yours →</span></div></div>
+    </div>
+    <div class="divider" id="divider"><button class="handle" id="handle" aria-label="Drag to compare version A and version B">⇆</button>
+      <div class="drag-hint" id="dragHint">Drag to compare</div></div>
+    <div class="verdict-stamp" id="stamp">✓ B wins · +17.9% · 99.8% chance it's best</div>
+    <div class="scrim" id="scrim"></div>
+    <div class="title" id="title">
+      <h1><span class="l">Lift</span> <span class="r">Lab</span></h1>
+      <p>Know which version actually won, how sure you can be, and when it's safe to stop the test.</p>
+      <div class="row"><a class="btn" href="app/">Run your test →</a><a class="btn ghost" href="#range">See how it decides</a></div>
+    </div>
+    <div class="scroll-cue" id="cue">Scroll</div>
+  </div>
+</header>
+
+<!-- 2. THE RANGE: a confidence interval draws itself -->
+<section class="range" id="range" aria-label="How Lift Lab decides">
+  <div class="stage">
+    <div class="wrap">
+      <div class="kicker">How it decides</div>
+      <h2>Not just a number.<br>A range.</h2>
+      <div class="captions" id="rangeCaps">
+        <span class="on">B converted <b>17.9% better</b> than A. But is that real, or luck?</span>
+        <span>The test gives a <b>range of plausible lifts</b>: here, +4.4% to +33.3%.</span>
+        <span>The whole range sits <b>above zero</b>. That's a real winner.</span>
+        <span>Version C's range <b>crosses zero</b>. It could be doing nothing at all.</span>
+      </div>
+      <svg class="numberline" viewBox="0 0 1000 250" role="img" aria-label="Lift ranges for B and C on a number line from minus 15 to plus 35 percent">
+        <defs>
+          <linearGradient id="gB" x1="0" x2="1"><stop offset="0" stop-color="#f0703a" stop-opacity=".25"/><stop offset=".5" stop-color="#f0703a" stop-opacity=".7"/><stop offset="1" stop-color="#f0703a" stop-opacity=".25"/></linearGradient>
+          <linearGradient id="gC" x1="0" x2="1"><stop offset="0" stop-color="#1fb37f" stop-opacity=".2"/><stop offset=".5" stop-color="#1fb37f" stop-opacity=".6"/><stop offset="1" stop-color="#1fb37f" stop-opacity=".2"/></linearGradient>
+        </defs>
+        <g id="ticks"></g>
+        <line x1="300" x2="300" y1="20" y2="205" stroke="#f2f0ff" stroke-width="2" stroke-dasharray="4 6" opacity=".7"/>
+        <text x="300" y="232" text-anchor="middle" class="nl-label" style="fill:#f2f0ff">0% = no change</text>
+        <g id="rowB">
+          <text x="0" y="78" class="nl-name" fill="#ffc2a6">B</text>
+          <rect id="barB" x="658" y="62" width="0" height="22" rx="11" fill="url(#gB)"/>
+          <circle id="dotB" cx="658" cy="73" r="0" fill="#f0703a" stroke="#070a1f" stroke-width="3"/>
+          <text id="lblB" x="658" y="48" text-anchor="middle" class="nl-label" style="fill:#f2f0ff;opacity:0">+17.9%</text>
+        </g>
+        <g id="rowC" style="opacity:0">
+          <text x="0" y="158" class="nl-name" fill="#8fe6c4">C</text>
+          <rect id="barC" x="54" y="142" width="506" height="22" rx="11" fill="url(#gC)"/>
+          <circle cx="294" cy="153" r="11" fill="#1fb37f" stroke="#070a1f" stroke-width="3"/>
+          <text x="294" y="128" text-anchor="middle" class="nl-label" style="fill:#f2f0ff">−0.3%</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- 3. DON'T PEEK: a p-value path traces itself and dips into a false alarm -->
+<section class="peek" id="peek" aria-label="Why peeking breaks A/B tests">
+  <div class="stage">
+    <div class="grid">
+      <div class="copy">
+        <div class="kicker" style="color:var(--b)">The peeking trap</div>
+        <h2>Don't<br>peek.</h2>
+        <p>Check an A/A test, where both versions are identical, every day and stop the moment it looks significant. You'll crown a fake winner far more often than you think.</p>
+        <div class="big-stat"><span class="from">5%</span><span class="arrow">→</span><span class="to" id="peekTo">5%</span></div>
+        <div class="note">False winners in 10,000 simulated 28-day A/A tests: looking once at the end (5.2%) vs checking daily (28.1%).</div>
+      </div>
+      <div class="chart-card">
+        <svg class="pchart" id="pchart" viewBox="0 0 600 380" role="img" aria-label="A p-value line over 28 days that briefly dips below 0.05">
+          <g id="pgrid"></g>
+          <line id="pthresh" x1="50" x2="590" y1="0" y2="0" stroke="#f0703a" stroke-width="2" stroke-dasharray="6 6"/>
+          <text id="pthreshLbl" x="586" y="0" text-anchor="end" class="nl-label" style="fill:#ffc2a6">p = 0.05</text>
+          <path id="ppath" fill="none" stroke="#f2f0ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle id="pdot" r="0" fill="#f0703a" stroke="#070a1f" stroke-width="3"/>
+          <g id="pflag" style="opacity:0">
+            <rect x="0" y="0" width="210" height="52" rx="12" fill="#f0703a"/>
+            <text x="14" y="22" font-family="Inter" font-weight="700" font-size="14" fill="#fff">Day 6: “significant!”</text>
+            <text x="14" y="41" font-family="Inter" font-size="13" fill="#fff" opacity=".9">Stop here and ship a dud.</text>
+          </g>
+          <text x="50" y="372" class="nl-label">day 1</text><text x="590" y="372" text-anchor="end" class="nl-label">day 28</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. BENTO -->
+<section class="block wrap-w" aria-label="Inside the app">
+  <div class="head reveal"><div class="kicker">Inside the app</div><h3>Everything you need<br>to call a test.</h3></div>
+  <div class="bento">
+    <article class="tile t-a reveal"><div class="shot"><img src="screens/crop-verdict.jpg" alt="Verdict panel and variant cards" style="--o: 0% 0%" loading="lazy"></div>
+      <div class="txt"><div class="kicker">Verdict</div><h4>A straight answer, in plain English</h4><p>Winner, loser, or keep going, with the lift, its range, and what it means per 10,000 visitors.</p></div></article>
+    <article class="tile t-b reveal"><div class="shot"><img src="screens/crop-peeking.jpg" alt="Peeking lab p-value paths" style="--o: 40% 60%; --z: 1.15" loading="lazy"></div>
+      <div class="txt"><div class="kicker">Peeking lab</div><h4>See the trap for yourself</h4><p>Simulate thousands of tests in your browser.</p></div></article>
+    <article class="tile t-c reveal"><div class="shot"><img src="screens/crop-plan.jpg" alt="Power versus sample size chart" style="--o: 0% 30%" loading="lazy"></div>
+      <div class="txt"><div class="kicker">Plan a test</div><h4>How many visitors, how many days</h4></div></article>
+    <article class="tile t-d reveal"><div class="shot"><img src="screens/crop-revenue.jpg" alt="Revenue per visitor comparison" style="--o: 50% 0%" loading="lazy"></div>
+      <div class="txt"><div class="kicker">Revenue</div><h4>More orders isn't always more money</h4></div></article>
+  </div>
+</section>
+
+<!-- 5. CALIBRATED -->
+<section class="block wrap-w" aria-label="Checked by simulation">
+  <div class="head reveal"><div class="kicker">Checked by simulation</div><h3>It does what it says.</h3></div>
+  <div class="cal reveal" id="cal">
+    <div><div class="n">4.5%</div><div class="t">target ≤ 5%</div><div class="l">False winners</div><div class="s">in 10,000 A/A tests</div><div class="bar"><i data-w="45"></i><b style="left:50%"></b></div></div>
+    <div><div class="n">95.0%</div><div class="t">target 95%</div><div class="l">Range coverage</div><div class="s">true lift inside the range</div><div class="bar"><i data-w="95"></i><b style="left:95%"></b></div></div>
+    <div><div class="n">79.9%</div><div class="t">target 80%</div><div class="l">Power delivered</div><div class="s">at the planned sample size</div><div class="bar"><i data-w="79.9"></i><b style="left:80%"></b></div></div>
+    <div><div class="n">0</div><div class="t">servers</div><div class="l">Runs in your browser</div><div class="s">your data never leaves it</div><div class="bar"><i data-w="100"></i></div></div>
+  </div>
+</section>
+
+<!-- 6. STEPS + CTA -->
+<section class="block wrap-w" aria-label="How to use it">
+  <div class="head reveal"><div class="kicker">Three steps</div><h3>From raw data to decision.</h3></div>
+  <div class="steps">
+    <div class="step reveal"><div class="k">01</div><h5>Drop in your numbers</h5><p>Type visitors and conversions, or upload one row per visitor with optional revenue.</p><div class="glyph">A</div></div>
+    <div class="step reveal"><div class="k">02</div><h5>Read the verdict</h5><p>Lift, range, chance of being best, a traffic-split check and the revenue picture.</p><div class="glyph">B</div></div>
+    <div class="step reveal"><div class="k">03</div><h5>Plan the next test</h5><p>Get the sample size and duration first, so the next result can be trusted.</p><div class="glyph">C</div></div>
+  </div>
+  <div class="cta reveal">
+    <h3>Which one<br>really won?</h3>
+    <p>Free, no sign-up, nothing uploaded. Try the sample test or bring your own.</p>
+    <div class="row"><a class="btn" href="app/">Open Lift Lab →</a></div>
+  </div>
+</section>
+
+<footer><div class="wrap-w"><span>Lift Lab · A/B test analyzer</span><span>Sample results use synthetic data.</span></div></footer>
+
+<script>
+(() => {
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+  const ease = t => 1 - Math.pow(1 - t, 3);
+  const $ = id => document.getElementById(id);
+  const progress = el => { const r = el.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)); };
+
+  // ---------- 1. split
+  const split = document.querySelector(".split"), stage = $("splitStage");
+  let manual = null;              // set while the visitor drags the handle near the top
+  const counters = [...document.querySelectorAll("[data-count]")];
+  if (!reduce) {
+    const t0 = performance.now();
+    const count = now => {
+      const k = ease(clamp((now - t0 - 300) / 1600));
+      counters.forEach(c => c.textContent = (parseFloat(c.dataset.count) * k).toFixed(2) + "%");
+      if (k < 1) requestAnimationFrame(count);
+    };
+    requestAnimationFrame(count);
+  }
+  function splitFrame(p) {
+    let cut = 50;
+    if (p > 0.22) cut = 50 * (1 - ease(clamp((p - 0.22) / 0.33)));        // B wipes across
+    if (manual !== null && p < 0.22) cut = manual;
+    stage.style.setProperty("--cut", cut.toFixed(2) + "%");
+    stage.style.setProperty("--k", (manual !== null && p < 0.22 ? 0 : ease(1 - cut / 50)).toFixed(4));
+    const s = clamp((p - 0.42) / 0.12);
+    $("stamp").style.setProperty("--so", (s * (1 - clamp((p - 0.62) / 0.08))).toFixed(3));
+    $("stamp").style.setProperty("--ss", (0.8 + 0.2 * ease(s)).toFixed(3));
+    const t = clamp((p - 0.62) / 0.25);
+    stage.style.setProperty("--to", t.toFixed(3));
+    $("title").classList.toggle("live", t > 0.5);
+    $("divider").style.opacity = (1 - clamp((p - 0.5) / 0.08)).toFixed(3);
+    $("cue").style.opacity = p > 0.03 ? 0 : 1;
+    $("dragHint").style.opacity = p > 0.06 ? 0 : 1;
+  }
+  // drag to compare (pointer + keyboard)
+  const handle = $("handle");
+  let dragging = false;
+  const setFromX = x => { manual = clamp(x / innerWidth * 100, 4, 96); requestAnimationFrame(tick); };
+  handle.addEventListener("pointerdown", e => { dragging = true; handle.setPointerCapture(e.pointerId); e.preventDefault(); });
+  handle.addEventListener("pointermove", e => { if (dragging) setFromX(e.clientX); });
+  handle.addEventListener("pointerup", () => dragging = false);
+  handle.addEventListener("keydown", e => {
+    const cur = manual ?? 50;
+    if (e.key === "ArrowLeft") { manual = clamp(cur - 5, 4, 96); tick(); e.preventDefault(); }
+    if (e.key === "ArrowRight") { manual = clamp(cur + 5, 4, 96); tick(); e.preventDefault(); }
+  });
+
+  // ---------- 2. range number line (-15% .. +35% mapped to x 54..900)
+  const X = v => 54 + (v + 15) / 50 * 846;
+  const ticks = $("ticks");
+  for (let v = -15; v <= 35; v += 5) {
+    const x = X(v);
+    ticks.insertAdjacentHTML("beforeend",
+      `<line x1="${x}" x2="${x}" y1="196" y2="206" stroke="#8b8ab0"/>` +
+      (v % 10 === 0 && v !== 0 ? `<text x="${x}" y="232" text-anchor="middle" class="nl-label">${v > 0 ? "+" : ""}${v}%</text>` : ""));
+  }
+  ticks.insertAdjacentHTML("beforeend", `<line x1="54" x2="900" y1="201" y2="201" stroke="#8b8ab0" opacity=".5"/>`);
+  const est = 17.9, lo = 4.4, hi = 33.3;
+  $("barC").setAttribute("x", X(-12.3)); $("barC").setAttribute("width", X(13.3) - X(-12.3));
+  const caps = [...document.querySelectorAll("#rangeCaps span")];
+  function rangeFrame(p) {
+    const d = ease(clamp(p / 0.15));
+    $("dotB").setAttribute("cx", X(est)); $("dotB").setAttribute("r", (13 * d).toFixed(2));
+    $("lblB").setAttribute("x", X(est)); $("lblB").style.opacity = d;
+    const w = ease(clamp((p - 0.22) / 0.25));
+    const l = X(est) - (X(est) - X(lo)) * w, r = X(est) + (X(hi) - X(est)) * w;
+    $("barB").setAttribute("x", l.toFixed(1)); $("barB").setAttribute("width", (r - l).toFixed(1));
+    $("rowC").style.opacity = ease(clamp((p - 0.72) / 0.12));
+    const step = p < 0.2 ? 0 : p < 0.5 ? 1 : p < 0.72 ? 2 : 3;
+    caps.forEach((c, i) => c.classList.toggle("on", i === step));
+  }
+
+  // ---------- 3. peeking path: a believable A/A p-value walk that dips under 0.05 on day 6
+  const pv = [0.62, 0.31, 0.18, 0.09, 0.061, 0.038, 0.071, 0.12, 0.2, 0.17, 0.26, 0.34, 0.29, 0.41, 0.52, 0.47, 0.6, 0.55,
+              0.66, 0.71, 0.58, 0.64, 0.73, 0.69, 0.78, 0.74, 0.81, 0.77];
+  const PX = i => 50 + i / 27 * 540;
+  const PY = p => { const lo = Math.log10(0.02), hi = Math.log10(1); return 30 + (hi - Math.log10(p)) / (hi - lo) * 300; };
+  const pgrid = $("pgrid");
+  [1, 0.5, 0.2, 0.1, 0.02].forEach(v => pgrid.insertAdjacentHTML("beforeend",
+    `<line x1="50" x2="590" y1="${PY(v)}" y2="${PY(v)}" stroke="rgba(255,255,255,.07)"/>` +
+    `<text x="42" y="${PY(v) + 5}" text-anchor="end" class="nl-label">${v}</text>`));
+  ["y1", "y2"].forEach(a => $("pthresh").setAttribute(a, PY(0.05).toFixed(1)));   // threshold on the same scale
+  $("pthreshLbl").setAttribute("y", (PY(0.05) - 10).toFixed(1));
+  const path = $("ppath");
+  path.setAttribute("d", pv.map((p, i) => `${i ? "L" : "M"}${PX(i).toFixed(1)},${PY(p).toFixed(1)}`).join(" "));
+  const len = path.getTotalLength();
+  path.style.strokeDasharray = len;
+  const flag = $("pflag"), dot = $("pdot");
+  flag.setAttribute("transform", `translate(${PX(5) + 16},${PY(0.038) + 18})`);
+  function peekFrame(p) {
+    const drawn = clamp(p / 0.75);
+    path.style.strokeDashoffset = (len * (1 - drawn)).toFixed(1);
+    const dayShown = drawn * 27;
+    const hit = dayShown >= 5;
+    dot.setAttribute("cx", PX(5)); dot.setAttribute("cy", PY(0.038)); dot.setAttribute("r", hit ? 9 : 0);
+    flag.style.opacity = hit ? 1 : 0;
+    const k = ease(clamp((p - 0.3) / 0.45));
+    $("peekTo").textContent = (5 + (28.1 - 5) * k).toFixed(k >= 1 ? 1 : 0) + "%";
+  }
+
+  // ---------- loop
+  const nav = $("nav"), range = $("range"), peek = $("peek");
+  function tick() {
+    nav.classList.toggle("solid", scrollY > 40);
+    if (reduce) { splitFrame(1); rangeFrame(1); peekFrame(1); return; }
+    splitFrame(progress(split)); rangeFrame(progress(range)); peekFrame(progress(peek));
+  }
+  let raf = false;
+  addEventListener("scroll", () => { if (!raf) { raf = true; requestAnimationFrame(() => { raf = false; tick(); }); } }, { passive: true });
+  addEventListener("resize", tick);
+  tick();
+
+  // ---------- reveals + calibration bars
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add("in");
+    e.target.querySelectorAll?.(".bar i").forEach(i => i.style.width = i.dataset.w + "%");
+    io.unobserve(e.target);
+  }), { threshold: 0.15 });
+  document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+})();
+</script>
+</body>
+</html>
