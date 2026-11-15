@@ -4,7 +4,7 @@
 you can trust, the chance each version is best, whether your traffic split is broken, what happened to revenue, and how
 long your next test needs to run.
 
-**▶ Try it:** __APP_URL__  ·  **Overview:** __SITE_URL__
+**▶ Try it:** https://lift-lab-five.vercel.app/app/  ·  **Overview:** https://lift-lab-five.vercel.app
 
 It runs entirely in your browser (Python compiled to WebAssembly via [stlite](https://github.com/whitphx/stlite)), so
 nothing you upload ever leaves your machine. The first visit downloads Python and takes a few seconds.
