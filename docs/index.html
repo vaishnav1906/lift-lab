@@ -211,12 +211,12 @@
   <div class="stage" id="splitStage">
     <div class="side a" aria-hidden="true">
       <div class="ghostletter">A</div>
-      <div class="col"><div class="rate"><div class="lbl">Version A converts</div><div class="v" data-count="3.99">3.99%</div></div>
+      <div class="col"><div class="rate"><div class="lbl">Version A converts</div><div class="v">3.99%</div></div>
       <div class="mock"><div class="img"></div><h4>Trail Runner 2</h4><div class="price">$89</div><span class="buy">Buy now</span></div></div>
     </div>
     <div class="side b" id="sideB" aria-hidden="true">
       <div class="ghostletter">B</div>
-      <div class="col"><div class="rate"><div class="lbl">Version B converts</div><div class="v" data-count="4.71">4.71%</div></div>
+      <div class="col"><div class="rate"><div class="lbl">Version B converts</div><div class="v">4.71%</div></div>
       <div class="mock"><div class="img"></div><h4>Trail Runner 2</h4><div class="price">$89</div><span class="buy">Get yours →</span></div></div>
     </div>
     <div class="divider" id="divider"><button class="handle" id="handle" aria-label="Drag to compare version A and version B">⇆</button>
@@ -277,7 +277,7 @@
         <div class="kicker" style="color:var(--b)">The peeking trap</div>
         <h2>Don't<br>peek.</h2>
         <p>Check an A/A test, where both versions are identical, every day and stop the moment it looks significant. You'll crown a fake winner far more often than you think.</p>
-        <div class="big-stat"><span class="from">5%</span><span class="arrow">→</span><span class="to" id="peekTo">5%</span></div>
+        <div class="big-stat"><span class="from">5%</span><span class="arrow">→</span><span class="to" id="peekTo">28.1%</span></div>
         <div class="note">False winners in 10,000 simulated 28-day A/A tests: looking once at the end (5.2%) vs checking daily (28.1%).</div>
       </div>
       <div class="chart-card">
@@ -353,16 +353,6 @@
   // ---------- 1. split
   const split = document.querySelector(".split"), stage = $("splitStage");
   let manual = null;              // set while the visitor drags the handle near the top
-  const counters = [...document.querySelectorAll("[data-count]")];
-  if (!reduce) {
-    const t0 = performance.now();
-    const count = now => {
-      const k = ease(clamp((now - t0 - 300) / 1600));
-      counters.forEach(c => c.textContent = (parseFloat(c.dataset.count) * k).toFixed(2) + "%");
-      if (k < 1) requestAnimationFrame(count);
-    };
-    requestAnimationFrame(count);
-  }
   function splitFrame(p) {
     let cut = 50;
     if (p > 0.22) cut = 50 * (1 - ease(clamp((p - 0.22) / 0.33)));        // B wipes across
@@ -441,8 +431,6 @@
     const hit = dayShown >= 5;
     dot.setAttribute("cx", PX(5)); dot.setAttribute("cy", PY(0.038)); dot.setAttribute("r", hit ? 9 : 0);
     flag.style.opacity = hit ? 1 : 0;
-    const k = ease(clamp((p - 0.3) / 0.45));
-    $("peekTo").textContent = (5 + (28.1 - 5) * k).toFixed(k >= 1 ? 1 : 0) + "%";
   }
 
   // ---------- loop
