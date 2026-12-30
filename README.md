@@ -9,6 +9,11 @@ long your next test needs to run.
 It runs entirely in your browser (Python compiled to WebAssembly via [stlite](https://github.com/whitphx/stlite)), so
 nothing you upload ever leaves your machine. The first visit downloads Python and takes a few seconds.
 
+<p align="center">
+  <a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" alt="Lift Lab in use" width="760"></a><br>
+  <a href="docs/media/demo.mp4"><b>▶ Watch the full demo video</b></a>
+</p>
+
 ![Verdict: B beats A with a +17.9% lift](docs/screens/verdict-light.jpg)
 
 <table>
